@@ -4,8 +4,7 @@
 
 A Flipper Zero app that builds a random, harmless insult out of pixel noise. An entropy bar
 fills with real events from a sensor of your choice. Each third of the bar picks one piece of
-the insult, and that piece appears out of flickering noise. At 100 % the pixel sunglasses drop
-into place. Deal with it.
+the insult, and that piece appears out of flickering noise. Deal with it.
 
 ![Deal With It on Flipper Zero: the finished insult "You magnificent dolt with RAM full of memes" with pixel sunglasses on top and "again" in the corner](screenshots/result.png)
 

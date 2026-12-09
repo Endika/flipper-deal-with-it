@@ -32,6 +32,6 @@ App(
     fap_file_assets="assets",
     fap_category="Games",
     fap_author="Endika",
-    fap_description="Pixel-art sunglasses drop onto a face. Deal with it.",
+    fap_description="Random harmless insults fed by OK, IR or Sub-GHz entropy. Deal with it.",
     targets=["f7"],
 )
