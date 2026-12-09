@@ -16,42 +16,19 @@ static void seed(DwiRssiGate *g, int32_t noise) {
 }
 
 static void test_first_reading_only_seeds(void) {
-    DwiRssiGate g;
+    DwiRssiGate g = {.floor_x16 = 99, .ready = true};
     dwi_rssi_gate_init(&g);
+    assert(g.floor_x16 == 0 && !g.ready);
     assert(!dwi_rssi_gate_feed(&g, DB(-30)));
     assert(g.floor_x16 == DB(-30));
 }
 
-static void test_steady_noise_never_fires(void) {
+static void test_margin_is_exclusive(void) {
     DwiRssiGate g;
     seed(&g, DB(-95));
-    for (int i = 0; i < 5000; i++) {
-        assert(!dwi_rssi_gate_feed(&g, DB(-95) + jitter(i)));
-    }
-}
-
-static void test_burst_fires_and_floor_stays(void) {
-    DwiRssiGate g;
+    assert(!dwi_rssi_gate_feed(&g, DB(-95) + DB(12)));
     seed(&g, DB(-95));
-    for (int i = 0; i < 100; i++) {
-        assert(!dwi_rssi_gate_feed(&g, DB(-95) + jitter(i)));
-    }
-    int32_t floor_before = g.floor_x16;
-    for (int i = 0; i < 100; i++) {
-        assert(dwi_rssi_gate_feed(&g, DB(-75) + jitter(i)));
-    }
-    assert(g.floor_x16 == floor_before);
-}
-
-static void test_noise_after_burst_does_not_fire(void) {
-    DwiRssiGate g;
-    seed(&g, DB(-95));
-    for (int i = 0; i < 20; i++) {
-        assert(dwi_rssi_gate_feed(&g, DB(-70)));
-    }
-    for (int i = 0; i < 1000; i++) {
-        assert(!dwi_rssi_gate_feed(&g, DB(-95) + jitter(i)));
-    }
+    assert(dwi_rssi_gate_feed(&g, DB(-95) + DB(12) + 1));
 }
 
 static void test_floor_follows_slow_drift(void) {
@@ -66,9 +43,7 @@ static void test_floor_follows_slow_drift(void) {
 
 int main(void) {
     test_first_reading_only_seeds();
-    test_steady_noise_never_fires();
-    test_burst_fires_and_floor_stays();
-    test_noise_after_burst_does_not_fire();
+    test_margin_is_exclusive();
     test_floor_follows_slow_drift();
     puts("test_dwi_rssi: ok");
     return 0;

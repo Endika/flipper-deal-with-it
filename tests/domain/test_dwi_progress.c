@@ -46,6 +46,7 @@ static void test_no_events_no_progress(void) {
         DwiProgress g;
         dwi_progress_start(&g, (DwiSource)src, 1000);
         assert(g.permille == 0);
+        assert(g.last_event_ms == 1000);
         assert(dwi_progress_piece(&g, 0) == 0);
     }
 }
