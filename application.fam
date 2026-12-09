@@ -27,7 +27,7 @@ App(
     entry_point="dwi_app",
     requires=["gui"],
     stack_size=2 * 1024,
-    fap_version="0.0.0",  # x-release-please-version
+    fap_version="1.0.0",  # x-release-please-version
     fap_icon="icons/icon.icon",
     fap_file_assets="assets",
     fap_category="Games",
