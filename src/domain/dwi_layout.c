@@ -12,6 +12,8 @@ static bool measure(const char *s, size_t len, DwiGlyphWidth w, void *ctx, unsig
 bool dwi_layout_wrap(const char *latin1, DwiGlyphWidth w, void *ctx, DwiLayout *out) {
     out->count = 0;
     const unsigned space_px = w(ctx, (uint8_t)' ');
+    // The first word always starts a line and assigns line_px, so the initial value is never read.
+    // mull-ignore-next: cxx_init_const
     unsigned line_px = 0;
     size_t pos = 0;
     while (latin1[pos] != '\0') {

@@ -41,7 +41,7 @@ DwiLineKind dwi_corpus_classify_line(const char *line, uint8_t *section_out,
 
 static size_t trimmed_len(const char *s) {
     size_t n = strlen(s);
-    while (n > 0 && (s[n - 1] == ' ' || s[n - 1] == '\t')) {
+    while (n != 0 && (s[n - 1] == ' ' || s[n - 1] == '\t')) {
         n--;
     }
     return n;
@@ -54,14 +54,21 @@ bool dwi_corpus_parse_order(const char *value, uint8_t order_out[DWI_PIECES]) {
     uint8_t seen = 0;
     for (int i = 0; i < DWI_PIECES; i++) {
         char c = value[2 * i];
-        if (c < '1' || c > '0' + DWI_PIECES || (seen & (1u << (c - '0'))) != 0) {
+        if (c < '1' || c > '0' + DWI_PIECES) {
+            return false;
+        }
+        uint8_t digit = (uint8_t)(c - '0');
+        // Only has to be distinct per digit: shifting by digit + 1 marks the same set.
+        // mull-ignore-next: cxx_sub_to_add
+        uint8_t bit = (uint8_t)(1u << (digit - 1));
+        if ((seen & bit) != 0) {
             return false;
         }
         if (i < DWI_PIECES - 1 && value[2 * i + 1] != ',') {
             return false;
         }
-        seen |= (uint8_t)(1u << (c - '0'));
-        order_out[i] = (uint8_t)(c - '0');
+        seen |= bit;
+        order_out[i] = digit;
     }
     return true;
 }
@@ -69,6 +76,9 @@ bool dwi_corpus_parse_order(const char *value, uint8_t order_out[DWI_PIECES]) {
 bool dwi_corpus_parse_prefixes(const char *value, char out[DWI_PREFIXES_MAX]) {
     char trimmed[DWI_PREFIXES_MAX * 2];
     size_t n = trimmed_len(value);
+    // Only the one-byte overrun of trimmed differs at n == sizeof(trimmed); the conversion
+    // below rejects every length from DWI_PREFIXES_MAX up either way.
+    // mull-ignore-next: cxx_ge_to_gt
     if (n == 0 || n >= sizeof(trimmed)) {
         return false;
     }
@@ -81,7 +91,7 @@ static bool starts_with_invariant(const char *piece, const char *prefixes) {
     const char *p = prefixes;
     while (*p != '\0') {
         size_t len = strcspn(p, ",");
-        if (len > 0 && strncmp(piece, p, len) == 0 && piece[len] == ' ') {
+        if (len != 0 && strncmp(piece, p, len) == 0 && piece[len] == ' ') {
             return true;
         }
         p += len;

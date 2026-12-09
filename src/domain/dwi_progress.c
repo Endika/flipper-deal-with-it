@@ -25,6 +25,8 @@ static uint16_t step_of(DwiSource s) {
 
 static void add(DwiProgress *g, uint32_t amount) {
     uint32_t room = DWI_PROGRESS_FULL - g->permille;
+    // When amount equals room both branches add the same value.
+    // mull-ignore-next: cxx_lt_to_le
     g->permille = (uint16_t)(g->permille + (amount < room ? amount : room));
 }
 
@@ -40,8 +42,12 @@ bool dwi_progress_event(DwiProgress *g, uint32_t now_ms) {
 
 uint16_t dwi_progress_piece(const DwiProgress *g, uint8_t piece) {
     int32_t v = (int32_t)g->permille * 3 - (int32_t)piece * 1000;
+    // v == 0 returns 0 through the last line as well.
+    // mull-ignore-next: cxx_lt_to_le
     if (v < 0) {
         return 0;
     }
+    // v == 1000 gives 1000 on both sides.
+    // mull-ignore-next: cxx_gt_to_ge
     return (uint16_t)(v > 1000 ? 1000 : v);
 }

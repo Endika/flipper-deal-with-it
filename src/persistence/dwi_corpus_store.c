@@ -21,7 +21,7 @@ static DwiCorpusResult fail(DwiCorpusStatus status, uint32_t line) {
 
 static void strip_cr(char *line) {
     size_t n = strlen(line);
-    if (n > 0 && line[n - 1] == '\r') {
+    if (n != 0 && line[n - 1] == '\r') {
         line[n - 1] = '\0';
     }
 }
@@ -83,6 +83,8 @@ static DwiCorpusResult handle_piece(Scan *s, const char *text, uint32_t offset) 
 }
 
 static DwiCorpusResult handle_line(Scan *s, const char *line, uint32_t offset) {
+    // Only read for section lines, where the classifier has set it.
+    // mull-ignore-next: cxx_init_const
     uint8_t number = 0;
     const char *value = NULL;
     DwiLineKind kind = dwi_corpus_classify_line(line, &number, &value);
@@ -106,6 +108,8 @@ DwiCorpusResult dwi_corpus_index(DwiLineReader read, void *ctx, DwiCorpusIndex *
     memset(out, 0, sizeof(*out));
     Scan s = {.idx = out};
     char line[LINE_CAP];
+    // The reader sets it for every line it returns.
+    // mull-ignore-next: cxx_init_const
     uint32_t offset = 0;
     while (read(ctx, line, sizeof(line), &offset)) {
         s.line++;
@@ -147,6 +151,8 @@ bool dwi_corpus_piece(const DwiCorpusIndex *idx, DwiLineAt at, void *ctx, uint8_
     }
     strip_cr(line);
     char latin1[DWI_PIECE_MAX + 1];
+    // Without prefixes the section number is not consulted.
+    // mull-ignore-next: cxx_add_to_sub
     if (dwi_corpus_check_piece(line, (uint8_t)(column + 1), NULL, latin1) != DwiCorpusOk) {
         return false;
     }
