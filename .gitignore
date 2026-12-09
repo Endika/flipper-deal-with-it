@@ -1,0 +1,10 @@
+/build/
+local.mk
+dist/
+.ufbt/
+.vscode/
+.DS_Store
+Thumbs.db
+*.swp
+*~
+.idea/
