@@ -16,22 +16,21 @@ size_t dwi_settings_write(const DwiSettings *s, char *buf, size_t cap) {
         return 0;
     }
     buf[0] = '\0';
-    char text[64];
-    size_t n = 0;
     const char *parts[] = {"version=1\nlang=", LANGS[s->lang], "\nsource=", SOURCES[s->source],
                            "\n"};
+    size_t total = 0;
     for (size_t i = 0; i < sizeof parts / sizeof parts[0]; i++) {
-        size_t len = strlen(parts[i]);
-        if (n + len >= sizeof text) {
-            return 0;
-        }
-        memcpy(text + n, parts[i], len);
-        n += len;
+        total += strlen(parts[i]);
     }
-    if (n >= cap) {
+    if (total >= cap) {
         return 0;
     }
-    memcpy(buf, text, n);
+    size_t n = 0;
+    for (size_t i = 0; i < sizeof parts / sizeof parts[0]; i++) {
+        size_t len = strlen(parts[i]);
+        memcpy(buf + n, parts[i], len);
+        n += len;
+    }
     buf[n] = '\0';
     return n;
 }
@@ -62,6 +61,9 @@ static bool key_is(const char *k, size_t klen, const char *name) {
 
 bool dwi_settings_parse(const char *buf, DwiSettings *out) {
     DwiSettings parsed;
+    // Every field is assigned before a successful parse can return it; this only avoids reading
+    // an uninitialised value on the failure paths.
+    // mull-ignore-next: cxx_remove_void_call
     dwi_settings_default(&parsed);
     bool has_version = false;
     bool has_lang = false;
@@ -75,10 +77,14 @@ bool dwi_settings_parse(const char *buf, DwiSettings *out) {
             end++;
         }
         const char *line_end = end;
+        // An empty line gets one step back, which the eq < line_end checks below undo.
+        // mull-ignore-next: cxx_gt_to_ge
         if (line_end > p && line_end[-1] == '\r') {
             line_end--;
         }
         const char *eq = p;
+        // The byte at line_end is never '=', so eq ends past line_end and the next check fails.
+        // mull-ignore-next: cxx_lt_to_le
         while (eq < line_end && *eq != '=') {
             eq++;
         }
@@ -88,12 +94,18 @@ bool dwi_settings_parse(const char *buf, DwiSettings *out) {
             size_t vlen = (size_t)(line_end - v);
             if (key_is(p, klen, "version")) {
                 ok = vlen == 1 && v[0] == '0' + DWI_SETTINGS_VERSION;
+                // A failed value ends the loop and ok is required again at the end.
+                // mull-ignore-next: cxx_assign_const
                 has_version = ok;
             } else if (key_is(p, klen, "lang")) {
                 ok = lang_from(v, vlen, &parsed.lang);
+                // A failed value ends the loop and ok is required again at the end.
+                // mull-ignore-next: cxx_assign_const
                 has_lang = ok;
             } else if (key_is(p, klen, "source")) {
                 ok = source_from(v, vlen, &parsed.source);
+                // A failed value ends the loop and ok is required again at the end.
+                // mull-ignore-next: cxx_assign_const
                 has_source = ok;
             }
         }

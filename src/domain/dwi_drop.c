@@ -1,6 +1,8 @@
 #include "include/domain/dwi_drop.h"
 
 int16_t dwi_drop_y(uint32_t elapsed_ms) {
+    // At exactly DWI_DROP_MS the formula below also lands on DWI_DROP_TO_Y.
+    // mull-ignore-next: cxx_ge_to_gt
     if (elapsed_ms >= DWI_DROP_MS) {
         return DWI_DROP_TO_Y;
     }

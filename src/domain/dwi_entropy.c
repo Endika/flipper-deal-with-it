@@ -34,12 +34,12 @@ static uint32_t splitmix(uint32_t *x) {
 }
 
 void dwi_pool_init(DwiPool *p, uint32_t trng_seed) {
+    p->sensor_events = 0;
     uint32_t x = trng_seed;
     for (int i = 0; i < 4; i++) {
         p->s[i] = splitmix(&x);
     }
     p->s[0] |= 1u;
-    p->sensor_events = 0;
 }
 
 void dwi_pool_mix(DwiPool *p, uint32_t sample) {
@@ -79,6 +79,8 @@ uint16_t dwi_pick_fresh(DwiPool *p, DwiRecent *r, uint8_t column, uint32_t (*trn
         return 0;
     }
     uint8_t avoid = r->len[column];
+    // avoid == n - 1 assigns the same value.
+    // mull-ignore-next: cxx_gt_to_ge
     if (avoid > n - 1) {
         avoid = (uint8_t)(n - 1);
     }
