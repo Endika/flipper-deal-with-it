@@ -10,8 +10,7 @@
           "type": "generic",
           "path": "application.fam"
         }
-      ],
-      "release-as": "1.0.0"
+      ]
     }
   }
 }
