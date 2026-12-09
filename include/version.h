@@ -6,4 +6,4 @@
 #define APP_REPO_LINE_2 "/flipper-deal-with-it"
 #define APP_REPO_URL "https://" APP_REPO_LINE_1 APP_REPO_LINE_2
 
-#define APP_VERSION "0.0.0" // x-release-please-version
+#define APP_VERSION "1.3.37" // x-release-please-version
