@@ -33,27 +33,27 @@ help:
 	@echo "  make clean_firmware - rm firmware build dir"
 
 # --- host tests ---
-TEST_BINS = $(BUILD)/tests/domain/test_dwi_text $(BUILD)/tests/domain/test_dwi_corpus \
-	$(BUILD)/tests/domain/test_dwi_layout $(BUILD)/tests/domain/test_dwi_entropy \
-	$(BUILD)/tests/domain/test_dwi_progress $(BUILD)/tests/domain/test_dwi_reveal \
-	$(BUILD)/tests/domain/test_dwi_drop $(BUILD)/tests/domain/test_dwi_rssi \
-	$(BUILD)/tests/persistence/test_dwi_corpus_store $(BUILD)/tests/persistence/test_dwi_settings \
-	$(BUILD)/tests/assets/test_corpus_files
+TEST_BINS = $(BUILD)/test_dwi_text $(BUILD)/test_dwi_corpus \
+	$(BUILD)/test_dwi_layout $(BUILD)/test_dwi_entropy \
+	$(BUILD)/test_dwi_progress $(BUILD)/test_dwi_reveal \
+	$(BUILD)/test_dwi_drop $(BUILD)/test_dwi_rssi \
+	$(BUILD)/test_dwi_corpus_store $(BUILD)/test_dwi_settings \
+	$(BUILD)/test_corpus_files
 
-$(BUILD)/tests/domain/test_dwi_text: $(BUILD)/src/domain/dwi_text.o
-$(BUILD)/tests/domain/test_dwi_corpus: $(BUILD)/src/domain/dwi_corpus.o $(BUILD)/src/domain/dwi_text.o
-$(BUILD)/tests/domain/test_dwi_layout: $(BUILD)/src/domain/dwi_layout.o
-$(BUILD)/tests/domain/test_dwi_entropy: $(BUILD)/src/domain/dwi_entropy.o
-$(BUILD)/tests/domain/test_dwi_progress: $(BUILD)/src/domain/dwi_progress.o
-$(BUILD)/tests/domain/test_dwi_reveal: $(BUILD)/src/domain/dwi_reveal.o
-$(BUILD)/tests/domain/test_dwi_drop: $(BUILD)/src/domain/dwi_drop.o
-$(BUILD)/tests/domain/test_dwi_rssi: $(BUILD)/src/domain/dwi_rssi.o
-$(BUILD)/tests/persistence/test_dwi_corpus_store: $(BUILD)/src/persistence/dwi_corpus_store.o \
+$(BUILD)/test_dwi_text: $(BUILD)/src/domain/dwi_text.o
+$(BUILD)/test_dwi_corpus: $(BUILD)/src/domain/dwi_corpus.o $(BUILD)/src/domain/dwi_text.o
+$(BUILD)/test_dwi_layout: $(BUILD)/src/domain/dwi_layout.o
+$(BUILD)/test_dwi_entropy: $(BUILD)/src/domain/dwi_entropy.o
+$(BUILD)/test_dwi_progress: $(BUILD)/src/domain/dwi_progress.o
+$(BUILD)/test_dwi_reveal: $(BUILD)/src/domain/dwi_reveal.o
+$(BUILD)/test_dwi_drop: $(BUILD)/src/domain/dwi_drop.o
+$(BUILD)/test_dwi_rssi: $(BUILD)/src/domain/dwi_rssi.o
+$(BUILD)/test_dwi_corpus_store: $(BUILD)/src/persistence/dwi_corpus_store.o \
 	$(BUILD)/src/domain/dwi_corpus.o $(BUILD)/src/domain/dwi_text.o
 
-$(BUILD)/tests/persistence/test_dwi_settings: $(BUILD)/src/persistence/dwi_settings.o
+$(BUILD)/test_dwi_settings: $(BUILD)/src/persistence/dwi_settings.o
 
-$(BUILD)/tests/assets/test_corpus_files: $(BUILD)/src/persistence/dwi_corpus_store.o \
+$(BUILD)/test_corpus_files: $(BUILD)/src/persistence/dwi_corpus_store.o \
 	$(BUILD)/src/domain/dwi_layout.o \
 	$(BUILD)/src/domain/dwi_corpus.o $(BUILD)/src/domain/dwi_text.o
 
@@ -61,7 +61,11 @@ test: test-bins
 	@for t in $(TEST_BINS); do ./$$t || exit 1; done
 test-bins: $(TEST_BINS)
 
-$(BUILD)/tests/%: $(BUILD)/tests/%.o
+$(BUILD)/test_%: $(BUILD)/tests/domain/test_%.o
+	$(CC) $(CFLAGS) -o $@ $^
+$(BUILD)/test_%: $(BUILD)/tests/persistence/test_%.o
+	$(CC) $(CFLAGS) -o $@ $^
+$(BUILD)/test_%: $(BUILD)/tests/assets/test_%.o
 	$(CC) $(CFLAGS) -o $@ $^
 $(BUILD)/%.o: %.c
 	@mkdir -p $(@D)
