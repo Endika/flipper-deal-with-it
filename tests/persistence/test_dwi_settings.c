@@ -57,6 +57,15 @@ static void test_unknown_keys_ignored(void) {
     DwiSettings s;
     assert(dwi_settings_parse("version=1\nfoo=bar\nlang=es\nsource=subghz\n", &s));
     assert(s.lang == DwiLangEs && s.source == DwiSourceSubGhz);
+    assert(
+        dwi_settings_parse("versio2=9\nland=fr\nsorce=x\nversion=1\nlang=es\nsource=subghz\n", &s));
+    assert(s.lang == DwiLangEs && s.source == DwiSourceSubGhz);
+}
+
+static void test_lines_without_equals_are_ignored(void) {
+    DwiSettings s;
+    assert(dwi_settings_parse("version=1\nlang=es\nsource=subghz\nlang\nsource\nversion\n", &s));
+    assert(s.lang == DwiLangEs && s.source == DwiSourceSubGhz);
 }
 
 static void test_unknown_version_falls_back_to_defaults(void) {
@@ -72,6 +81,7 @@ static void test_missing_version_or_fields_fall_back(void) {
         "version=1\nlang=es\n",
         "version=1\nlang=fr\nsource=infrared\n",
         "version=1\nlang=es\nsource=laser\n",
+        "version=1\nlang=\nsource=infrared\n",
     };
     for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++) {
         DwiSettings s = {DwiLangEs, DwiSourceSubGhz};
@@ -96,6 +106,7 @@ int main(void) {
     test_write_cap_too_small();
     test_any_order_crlf_no_final_newline();
     test_unknown_keys_ignored();
+    test_lines_without_equals_are_ignored();
     test_unknown_version_falls_back_to_defaults();
     test_missing_version_or_fields_fall_back();
     test_garbage_falls_back();

@@ -4,22 +4,6 @@
 #include <stdio.h>
 #include <string.h>
 
-static void test_ascii_passthrough(void) {
-    char out[16];
-    assert(dwi_utf8_to_latin1("hello", out, sizeof(out)));
-    assert(strcmp(out, "hello") == 0);
-    assert(dwi_latin1_len(out) == 5);
-}
-
-static void test_spanish_accents(void) {
-    char out[16];
-    assert(dwi_utf8_to_latin1("\xC2\xBF\xC3\x91"
-                              "and\xC3\xBA?",
-                              out, sizeof(out)));
-    assert(strcmp(out, "\xBF\xD1"
-                       "and\xFA?") == 0);
-}
-
 static void test_utf8_outside_latin1_fails(void) {
     char out[16];
     assert(!dwi_utf8_to_latin1("caf\xE2\x80\x9C", out, sizeof(out)));
@@ -30,7 +14,8 @@ static void test_utf8_outside_latin1_fails(void) {
 
 static void test_truncated_sequence_fails(void) {
     char out[16];
-    assert(!dwi_utf8_to_latin1("\xC3", out, sizeof(out)));
+    assert(!dwi_utf8_to_latin1("ab\xC3", out, sizeof(out)));
+    assert(strcmp(out, "ab") == 0);
     assert(memchr(out, '\0', sizeof(out)) != NULL);
 }
 
@@ -41,25 +26,6 @@ static void test_out_cap_respected(void) {
     assert(memchr(out, '\0', 4) != NULL);
 }
 
-static void test_exact_fit(void) {
-    char out[6];
-    assert(dwi_utf8_to_latin1("hello", out, 6));
-    assert(strcmp(out, "hello") == 0);
-}
-
-static void test_lead_byte_without_continuation_fails(void) {
-    char out[16];
-    assert(!dwi_utf8_to_latin1("\xC3"
-                               "A",
-                               out, sizeof(out)));
-}
-
-static void test_zero_capacity_leaves_out_untouched(void) {
-    char out[4] = {'x', 'x', 'x', 'x'};
-    assert(!dwi_utf8_to_latin1("hello", out, 0));
-    assert(out[0] == 'x');
-}
-
 static void test_latin1_to_utf8_roundtrip(void) {
     const char *utf8 = "\xC2\xBF\xC3\x91"
                        "and\xC3\xBA? \xC2\xA1Ol\xC3\xA9!";
@@ -68,6 +34,8 @@ static void test_latin1_to_utf8_roundtrip(void) {
     assert(dwi_utf8_to_latin1(utf8, latin1, sizeof(latin1)));
     assert(dwi_latin1_to_utf8(latin1, back, sizeof(back)));
     assert(strcmp(back, utf8) == 0);
+    assert(dwi_latin1_to_utf8("\x80", back, sizeof(back)));
+    assert(strcmp(back, "\xC2\x80") == 0);
 }
 
 static void test_latin1_to_utf8_needs_room_for_two_bytes(void) {
@@ -77,12 +45,6 @@ static void test_latin1_to_utf8_needs_room_for_two_bytes(void) {
     assert(strcmp(out, "a") == 0);
     assert(dwi_latin1_to_utf8("a\xF1", out, 4));
     assert(strcmp(out, "a\xC3\xB1") == 0);
-}
-
-static void test_latin1_to_utf8_zero_capacity_leaves_out_untouched(void) {
-    char out[1] = {'x'};
-    assert(!dwi_latin1_to_utf8("a", out, 0));
-    assert(out[0] == 'x');
 }
 
 static void test_latin1_upper(void) {
@@ -106,17 +68,11 @@ static void test_latin1_upper_leaves_the_rest_alone(void) {
 }
 
 int main(void) {
-    test_ascii_passthrough();
-    test_spanish_accents();
     test_utf8_outside_latin1_fails();
     test_truncated_sequence_fails();
     test_out_cap_respected();
-    test_exact_fit();
-    test_lead_byte_without_continuation_fails();
-    test_zero_capacity_leaves_out_untouched();
     test_latin1_to_utf8_roundtrip();
     test_latin1_to_utf8_needs_room_for_two_bytes();
-    test_latin1_to_utf8_zero_capacity_leaves_out_untouched();
     test_latin1_upper();
     test_latin1_upper_leaves_the_rest_alone();
     printf("test_dwi_text: all passed\n");

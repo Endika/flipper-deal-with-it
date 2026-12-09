@@ -37,14 +37,16 @@ static bool fake_at(void *ctx, uint32_t offset, char *buf, size_t cap) {
 
 static char corpus[8192];
 static size_t used;
+static const char *line_end = "\n";
 
 static void reset(void) {
     corpus[0] = '\0';
     used = 0;
+    line_end = "\n";
 }
 
 static void add(const char *line) {
-    used += (size_t)snprintf(corpus + used, sizeof(corpus) - used, "%s\n", line);
+    used += (size_t)snprintf(corpus + used, sizeof(corpus) - used, "%s%s", line, line_end);
 }
 
 static void add_section(int n, int pieces, const char *first) {
@@ -99,7 +101,36 @@ static void test_rejects_missing_section(void) {
     add("order=1,2,3");
     add_section(1, 40, NULL);
     add_section(3, 40, NULL);
+    DwiCorpusResult r = run(&idx);
+    assert(r.status == DwiCorpusMissingSection);
+    assert(r.line == 84);
+
+    reset();
+    add("order=1,2,3");
+    add_section(2, 40, NULL);
+    add_section(3, 40, NULL);
     assert(run(&idx).status == DwiCorpusMissingSection);
+}
+
+static void test_rejects_missing_order(void) {
+    DwiCorpusIndex idx;
+    reset();
+    add("# nothing else");
+    DwiCorpusResult r = run(&idx);
+    assert(r.status == DwiCorpusBadHeader);
+    assert(r.line == 2);
+}
+
+static void test_rejects_short_last_column(void) {
+    DwiCorpusIndex idx;
+    reset();
+    add("order=1,2,3");
+    add_section(1, 40, NULL);
+    add_section(2, 40, NULL);
+    add_section(3, 39, NULL);
+    DwiCorpusResult r = run(&idx);
+    assert(r.status == DwiCorpusShortColumn);
+    assert(r.line == 124);
 }
 
 static void test_bad_order_rejected(void) {
@@ -168,6 +199,43 @@ static void test_piece_roundtrip(void) {
     assert(!dwi_corpus_piece(&idx, fake_at, &f, 1, 40, out, sizeof(out)));
 }
 
+static bool at_must_not_be_called(void *ctx, uint32_t offset, char *buf, size_t cap) {
+    (void)ctx;
+    (void)offset;
+    (void)buf;
+    (void)cap;
+    assert(false);
+    return false;
+}
+
+static void test_piece_rejects_column_past_the_last(void) {
+    DwiCorpusIndex idx;
+    char out[DWI_PIECE_MAX + 1] = "";
+    memset(&idx, 0xFF, sizeof(idx));
+    assert(!dwi_corpus_piece(&idx, at_must_not_be_called, NULL, DWI_PIECES, 0, out, sizeof(out)));
+}
+
+static void test_piece_output_fits_exactly(void) {
+    DwiCorpusIndex idx;
+    char out[64];
+    reset();
+    add("order=1,2,3");
+    add_section(1, 40, NULL);
+    add_section(2, 40, NULL);
+    add_section(3, 40, NULL);
+    assert(run(&idx).status == DwiCorpusOk);
+    FakeFile f = {corpus, 0};
+    const size_t need = strlen("piece 39 of 3") + 1;
+    memset(out, 'x', sizeof(out));
+    assert(!dwi_corpus_piece(&idx, fake_at, &f, 2, 39, out, need - 1));
+    assert(out[0] == 'x');
+    assert(dwi_corpus_piece(&idx, fake_at, &f, 2, 39, out, need));
+    assert(strcmp(out, "piece 39 of 3") == 0);
+    for (size_t i = need; i < sizeof(out); i++) {
+        assert(out[i] == 'x');
+    }
+}
+
 static void test_blank_piece_rejected(void) {
     DwiCorpusIndex idx;
     reset();
@@ -226,11 +294,50 @@ static void test_overlong_line_reports_line(void) {
 static void test_bom_is_skipped(void) {
     DwiCorpusIndex idx;
     reset();
-    add("\xEF\xBB\xBForder=1,2,3");
+    /* The longest accepted list: dropping the BOM must not leave stray bytes behind it. */
+    char prefixes[160] = "\xEF\xBB\xBFinvariant_prefixes=de,";
+    size_t head = strlen(prefixes);
+    memset(prefixes + head, 'a', DWI_PREFIXES_MAX - 1 - 3);
+    prefixes[head + DWI_PREFIXES_MAX - 1 - 3] = '\0';
+    add(prefixes);
+    add("order=1,2,3");
+    add_section(1, 40, NULL);
+    add("[2]");
+    for (int i = 0; i < 40; i++) {
+        add("de piece");
+    }
+    add_section(3, 40, NULL);
+    assert(run(&idx).status == DwiCorpusOk);
+}
+
+static void test_crlf_corpus_is_read_without_the_carriage_returns(void) {
+    DwiCorpusIndex idx;
+    char out[DWI_PIECE_MAX + 1];
+    reset();
+    line_end = "\r\n";
+    add("order=1,2,3");
+    add("");
     add_section(1, 40, NULL);
     add_section(2, 40, NULL);
     add_section(3, 40, NULL);
     assert(run(&idx).status == DwiCorpusOk);
+    FakeFile f = {corpus, 0};
+    assert(dwi_corpus_piece(&idx, fake_at, &f, 0, 1, out, sizeof(out)));
+    assert(strcmp(out, "piece 1 of 1") == 0);
+}
+
+static void test_overlong_comment_is_rejected(void) {
+    DwiCorpusIndex idx;
+    char big[201];
+    memset(big, 'x', 200);
+    big[0] = '#';
+    big[200] = '\0';
+    reset();
+    add("order=1,2,3");
+    add(big);
+    DwiCorpusResult r = run(&idx);
+    assert(r.status == DwiCorpusTooLong);
+    assert(r.line == 2);
 }
 
 static void test_too_many_pieces(void) {
@@ -263,6 +370,12 @@ int main(void) {
     test_valid_corpus_indexes_all_columns();
     test_rejects_short_column();
     test_rejects_missing_section();
+    test_rejects_missing_order();
+    test_rejects_short_last_column();
+    test_crlf_corpus_is_read_without_the_carriage_returns();
+    test_overlong_comment_is_rejected();
+    test_piece_rejects_column_past_the_last();
+    test_piece_output_fits_exactly();
     test_bad_order_rejected();
     test_spanish_piece2_must_be_invariant();
     test_non_latin1_piece_reports_line();
